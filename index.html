@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academia de Ajedrez OKILEVO - Plataforma Profesional</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        boardLight: '#eeeed2',
+                        boardDark: '#769656',
+                        boardSelected: '#b9d562'
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Estilos personalizados para casillas, piezas, animaciones y estado táctico */
+        .chess-square {
+            position: relative;
+            user-select: none;
+            touch-action: manipulation;
+            transition: background-color 0.15s ease;
+        }
+
+        .piece {
+            font-size: clamp(1.4rem, 4.5vw, 2.6rem);
+            line-height: 1;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+            cursor: grab;
+            transition: transform 0.12s ease;
+            z-index: 5;
+        }
+
+        .piece:active {
+            cursor: grabbing;
+            transform: scale(1.1);
+        }
+
+        .piece-white {
+            color: #ffffff;
+            -webkit-text-stroke: 1.2px #262421;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+        }
+
+        .piece-black {
+            color: #1a1a1a;
+            -webkit-text-stroke: 0.8px #4a4a4a;
+            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.2);
+        }
+
+        /* Indicadores de movimiento y captura */
+        .move-hint {
+            position: absolute;
+            width: 30%;
+            height: 30%;
+            border-radius: 50%;
+            background-color: rgba(20, 85, 30, 0.45);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .capture-hint {
+            position: absolute;
+            inset: 4px;
+            border-radius: 50%;
+            border: 4px solid rgba(239, 68, 68, 0.72);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Resaltado de última jugada */
+        .last-move-sq {
+            box-shadow: inset 0 0 0 9999px rgba(255, 235, 59, 0.38) !important;
+        }
+
+        /* Resaltado de pista en Modo Iniciación */
+        .tutorial-hint-sq {
+            box-shadow: inset 0 0 0 4px #f59e0b, inset 0 0 18px rgba(245, 158, 11, 0.65) !important;
+            animation: pulseHint 1.2s infinite ease-in-out;
+        }
+        @keyframes pulseHint {
+            0%, 100% { box-shadow: inset 0 0 0 4px #f59e0b, inset 0 0 14px rgba(245, 158, 11, 0.5); }
+            50% { box-shadow: inset 0 0 0 6px #fbbf24, inset 0 0 24px rgba(251, 191, 36, 0.9); }
+        }
+
+        /* Indicador de rey en jaque */
+        .in-check {
+            background: radial-gradient(circle, rgba(239, 68, 68, 0.92) 0%, rgba(220, 38, 38, 0.35) 75%) !important;
+        }
+
+        /* Barras de desplazamiento personalizadas */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.8);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(51, 65, 85, 0.8);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-[#0b0f19] text-slate-100 min-h-screen flex flex-col font-sans antialiased select-none">
+
+    <!-- BARRA SUPERIOR DE NAVEGACIÓN PROFESIONAL -->
+    <header class="bg-[#121926] border-b border-slate-800 px-4 py-2.5 sticky top-0 z-40 shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            
+            <!-- Logo e Identidad -->
+            <div class="flex items-center space-x-3 w-full md:w-auto justify-between md:justify-start">
+                <div class="flex items-center space-x-3">
+                    <div class="relative group cursor-pointer" title="Haz clic para cambiar el logo oficial">
+                        <input type="file" id="logoFileInput" accept="image/*" class="hidden">
+                        <div id="logoContainer" class="relative w-11 h-11 rounded-lg overflow-hidden bg-white border border-emerald-500 flex items-center justify-center p-0.5 shadow">
+                            <img id="customLogoImg" src="logo.png" alt="Logo OKILEVO" class="w-full h-full object-contain" onerror="this.style.display='none'">
+                        </div>
+                    </div>
+                    <div>
+                        <h1 class="text-base font-bold text-white tracking-tight flex items-center gap-1.5 flex-wrap">
+                            Club de Ajedrez OKILEVO
+                            <span class="text-[9px] uppercase bg-emerald-500/20 text-emerald-400 font-bold px-1.5 py-0.5 rounded border border-emerald-500/30">ACADEMIA</span>
+                            <img src="https://hits.sh/adelfochino7-svg.github.io/ajedrez-okilevo.svg?style=flat-square&label=Visitas&color=10b981&labelColor=1e293b" alt="Contador de visitas" style="height: 20px; border-radius: 4px;" />
+                        </h1>
+                        <p class="text-[10px] text-slate-400 font-medium tracking-wide flex items-center gap-1">
+                            <span class="px-1 py-0.2 bg-slate-800 rounded text-amber-300 font-bold border border-slate-700">IMC</span>
+                            <span>Estrategia en cada movimiento</span>
+                        </p>
+                    </div>
+                </div>
+                
+                <!-- Toggle de sonido rápido en responsive -->
+                <button id="soundToggleBtn" title="Sonido" class="p-1.5 text-slate-400 hover:text-white bg-slate-800 rounded-lg text-xs md:hidden">
+                    <i id="soundIcon" class="fa-solid fa-volume-high"></i>
+                </button>
+            </div>
+
+            <!-- Navegación de Pestañas -->
+            <nav class="flex items-center gap-1 overflow-x-auto w-full md:w-auto py-1">
+                <button class="px-3 py-1.5 bg-emerald-600/10 text-emerald-400 border border-emerald-500/20 rounded-lg text-xs font-semibold whitespace-nowrap">Tablero Principal</button>
+                <button class="px-3 py-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg text-xs font-semibold whitespace-nowrap relative">
+                    Cursos y Clases
+                    <span class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-[9px] font-bold text-white rounded-full flex items-center justify-center border border-[#121926]">1</span>
+                </button>
+                <button class="px-3 py-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg text-xs font-semibold whitespace-nowrap">Torneos</button>
+                <button class="px-3 py-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg text-xs font-semibold whitespace-nowrap">Análisis de Partidas</button>
+                <button class="px-3 py-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg text-xs font-semibold whitespace-nowrap">Progreso y Estadísticas</button>
+                <button class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold whitespace-nowrap flex items-center gap-1 shadow"><i class="fa-solid fa-graduation-cap"></i> Mi Aula Virtual</button>
+            </nav>
+
+            <!-- Perfil del Usuario & Configuraciones -->
+            <div class="hidden md:flex items-center gap-3">
+                <div class="flex items-center gap-2.5 bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">
+                    <div class="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-white text-xs font-bold border border-emerald-500">
+                        <i class="fa-solid fa-user-graduate"></i>
+                    </div>
+                    <div class="text-left leading-none">
+                        <div class="text-xs font-bold text-slate-100">adelfochino7</div>
+                        <div class="text-[9px] text-slate-400 mt-1 font-mono">Rating: 1650 | Alumno</div>
+                    </div>
+                </div>
+                <button class="p-2 text-slate-300 hover:text-white bg-slate-800/80 rounded-lg text-xs hover:bg-slate-700 relative"><i class="fa-solid fa-bell"></i><span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span></button>
+                <button class="p-2 text-slate-300 hover:text-white bg-slate-800/80 rounded-lg text-xs hover:bg-slate-700"><i class="fa-solid fa-message"></i></button>
+                <button class="p-2 text-slate-300 hover:text-white bg-slate-800/80 rounded-lg text-xs hover:bg-slate-700"><i class="fa-solid fa-globe"></i></button>
+            </div>
+
+        </div>
+    </header>
+
+    <!-- ÁREA DE CONTROLES RÁPIDOS DE PARTIDA -->
+    <section class="max-w-7xl mx-auto w-full px-4 pt-3 flex flex-wrap items-center gap-2">
+        <select id="gameModeSelect" aria-label="Modo de juego" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+            <option value="ai" selected>🤖 Contra la IA</option>
+            <option value="pvp">👥 Dos Jugadores (Local)</option>
+            <option value="tutorial">🎓 Modo Iniciación (Aprende)</option>
+        </select>
+        <select id="aiLevelSelect" aria-label="Nivel de la IA" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+            <option value="principiantes">Principiantes</option>
+            <option value="intermedio">Intermedio</option>
+            <option value="maestro" selected>Nivel Maestro</option>
+            <option value="master">Nivel Master</option>
+            <option value="supremo">🔥 Nivel Supremo</option>
+        </select>
+        <select id="playerSideSelect" aria-label="Bando del jugador" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+            <option value="w" selected>Jugar con Blancas</option>
+            <option value="b">Jugar con Negras</option>
+        </select>
+    </section>
+
+    <!-- CONTENEDOR PRINCIPAL MULTI-PANEL -->
+    <main class="max-w-7xl w-full mx-auto p-4 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        
+        <!-- ================= COLUMNA 1: ANÁLISIS & TABLERO (lg:col-span-6) ================= -->
+        <section class="lg:col-span-6 flex flex-col md:flex-row gap-3 w-full">
+            
+            <!-- Herramientas de Análisis -->
+            <div class="md:w-16 flex md:flex-col gap-1.5 justify-between md:justify-start bg-[#121926] p-2 rounded-xl border border-slate-800/80 shadow">
+                <div class="text-[9px] uppercase font-bold text-slate-500 tracking-wider text-center hidden md:block mb-1">Análisis</div>
+                <button class="flex-1 md:flex-initial p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-300 text-xs transition active:scale-95" title="Añadir marcador"><i class="fa-solid fa-plus text-amber-500"></i></button>
+                <button class="flex-1 md:flex-initial p-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 rounded-lg text-emerald-400 text-xs transition active:scale-95" title="Trazar flecha verde"><i class="fa-solid fa-arrow-up"></i></button>
+                <button class="flex-1 md:flex-initial p-1.5 bg-rose-600/10 hover:bg-rose-600/20 rounded-lg text-rose-400 text-xs transition active:scale-95" title="Trazar flecha roja"><i class="fa-solid fa-arrow-down"></i></button>
+                <button class="flex-1 md:flex-initial p-1.5 bg-amber-600/10 hover:bg-amber-600/20 rounded-lg text-amber-400 text-xs transition active:scale-95" title="Trazar flecha amarilla"><i class="fa-solid fa-arrow-right"></i></button>
+                <div class="h-[1px] bg-slate-800/50 my-1 hidden md:block"></div>
+                <div class="text-[8px] text-slate-400 font-mono text-center leading-tight hidden md:block bg-slate-900/60 p-1 rounded-md border border-slate-800">
+                    <span class="block text-emerald-400 font-bold">IA</span>
+                    <span id="evalBalance" class="block mt-0.5">0.0</span>
+                </div>
+                <div class="h-[1px] bg-slate-800/50 my-1 hidden md:block"></div>
+                <div class="flex flex-col gap-0.5 text-[8px] font-mono text-slate-400 max-h-36 overflow-y-auto pr-0.5 hidden md:flex">
+                    <div class="p-0.5 rounded bg-slate-900/40"><span class="text-amber-300 font-bold">A1</span> a6 +0.50</div>
+                    <div class="p-0.5 rounded bg-slate-900/40"><span class="text-teal-300 font-bold">ES1</span> Ae5 -0.90</div>
+                    <div class="p-0.5 rounded bg-slate-900/40"><span class="text-emerald-300 font-bold">EV2</span> Aa4 +0.59</div>
+                    <div class="p-0.5 rounded bg-slate-900/40"><span class="text-indigo-300 font-bold">E34</span> Cd5 +0.55</div>
+                    <div class="p-0.5 rounded bg-slate-900/40"><span class="text-purple-300 font-bold">EV5</span> Rd6 +0.59</div>
+                    <div class="p-0.
